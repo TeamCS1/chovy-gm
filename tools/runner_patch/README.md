@@ -34,6 +34,11 @@ rebuild the RUNNER_DECRYPTED test build as usual (see `CLAUDE.md`).
 - **`patch_math_functions.py`** — adds `clamp()`, `lerp()`, `dot_product()`
   on top of the `draw_self()`-patched ELF, using the same free-region
   append mechanism plus float unbox/rebox helpers. GMS1.4-only.
+- **`patch_gml_release_mode.py`** — adds `gml_release_mode(flag)` as a
+  two-instruction no-op (`jr ra` / `nop`), since `GMLCompile.cs` never
+  emits internal debug safety checks for it to toggle. Chains onto
+  `patch_math_functions.py`'s exit trampoline on `FUN_000352a8`.
+  GMS1.4-only.
 - **`patch_color_swap_fix.py`** / **`patch_get_color_fix.py`** — fix a
   Red/Blue channel swap in `draw_set_color()`/`draw_get_color()` (matches
   `YoYoGames/GameMaker-Bugs` issue #7070). Pure in-place instruction edits,

@@ -633,7 +633,7 @@ footer{
   <div class="stats">
     <div class="stat"><span class="n" id="statTotal">1191</span><span class="l">GM8.1 functions supported</span></div>
     <div class="stat"><span class="n">25</span><span class="l">categories, 6 groups</span></div>
-    <div class="stat"><span class="n" style="color:var(--verified-text)">4</span><span class="l">GMS1.4 functions patched in</span></div>
+    <div class="stat"><span class="n" style="color:var(--verified-text)">5</span><span class="l">GMS1.4 functions patched in</span></div>
     <div class="stat"><span class="n" style="color:var(--signal-text)" id="statPending">&#8212;</span><span class="l">GMS1.4 functions confirmed missing</span></div>
   </div>
 
@@ -658,13 +658,13 @@ footer{
   <details class="major-section ledger" open>
     <summary>
       <span class="major-title">GameMaker: Studio 1.4</span>
-      <span class="major-count" id="gms14MajorCount">4 patched in</span>
+      <span class="major-count" id="gms14MajorCount">5 patched in</span>
     </summary>
 
     <p>Functions GMS1.4 projects can call that this GM8.1-era runner never shipped, now patched in as real native code &#8212; not a loader-level workaround, actual machine code living inside the runner. Below: what's done and what's still confirmed missing (sourced against the real <a href="https://www.hitscan.org/dadiospice/" style="color:inherit">GameMaker: Studio 1.4 manual archive</a>, not guessed), <b style="color:var(--text);">side by side within each GM8.1 category</b> &#8212; the same green-means-done, plain-means-not convention as the GM8.1 section above &#8212; then separately by whole feature areas GM8.1 never had a category for at all. A function that needs hardware or a service the PSP doesn't have is counted apart from all of that, under <b style="color:var(--text);">Not applicable for this target</b>, so the "confirmed missing" figure only ever covers work that could actually be done.</p>
 
     <div class="ledger-stats">
-      <div><span class="n">4</span><span class="l">native functions patched in</span></div>
+      <div><span class="n">5</span><span class="l">native functions patched in</span></div>
       <div><span class="n" id="ledgerPendingCount" style="color:var(--signal-text)">&#8212;</span><span class="l">confirmed missing, could be built</span></div>
       <div><span class="n" id="ledgerNaCount" style="color:var(--text-muted)">&#8212;</span><span class="l">not applicable for this target</span></div>
       <div><span class="n">GMS1.4-only</span><span class="l">activation gate</span></div>
@@ -739,6 +739,19 @@ footer{
         <dt>Patch</dt><dd>Five in-place word edits with identical instruction counts &#8212; no free memory, no hook redirection (<code style="font-family:var(--mono)">tools/runner_patch/patch_hsv_minmax_fix.py</code>). The same script reverts an earlier workaround that only redirected which intermediate value got returned.</dd>
         <dt>Tested</dt><dd><b>45/45</b> live in PPSSPP &#8212; a 15-colour round-trip through <code style="font-family:var(--mono)">make_color_hsv</code> and back out through all three getters (&#177;4 for 8-bit quantisation): every hue sector, two mid-sector hues, dark / half-saturated / muted variants, plus a desaturated grey and a zero-value black, both correctly reporting hue and saturation as <code style="font-family:var(--mono)">0</code>.</dd>
         <dt class="note-row">Note</dt><dd class="note-row">Static analysis was wrong three times here. The decompiler attributed the HSV maths to the wrong function entirely (raw disassembly showed a 14-instruction byte-repacker), one patch attempt crashed the runner outright, and another regressed a passing test by "fixing" a Red/Blue byte swap that was deliberate and correct. A live PPSSPP breakpoint proving a well-formed input still returned <code style="font-family:var(--mono)">0</code> is what finally settled it &#8212; full trail in CLAUDE.md.</dd>
+      </dl>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head">
+        <code>gml_release_mode()</code>
+        <span class="status-pill">Implemented</span>
+      </div>
+      <dl class="entry-facts">
+        <dt>Why</dt><dd>Absent from the stock GM8.1 runner, causing GMS1.4 projects that call <code style="font-family:var(--mono)">gml_release_mode(flag)</code> to fail silently in <code style="font-family:var(--mono)">PrepareGame</code>.</dd>
+        <dt>How</dt><dd>In standard GameMaker, <code style="font-family:var(--mono)">gml_release_mode(flag)</code> toggles internal compiler range/parameter checks and returns N/A. Because <code style="font-family:var(--mono)">GMLCompile.cs</code> never emits those runtime checks in the first place, a two-instruction no-op (<code style="font-family:var(--mono)">jr ra / nop</code>, matching the runner's existing <code style="font-family:var(--mono)">draw_getpixel()</code> stub) is the complete implementation; the caller-zeroed return slot yields <code style="font-family:var(--mono)">0</code>.</dd>
+        <dt>Patch</dt><dd>Appended into the <code style="font-family:var(--mono)">.bss</code> free region after the math functions and chained onto <code style="font-family:var(--mono)">FUN_000352a8</code>'s exit trampoline, restoring <code style="font-family:var(--mono)">$ra</code> and tail-jumping into the existing <code style="font-family:var(--mono)">clamp/lerp/dot_product</code> trampoline (<code style="font-family:var(--mono)">tools/runner_patch/patch_gml_release_mode.py</code>).</dd>
+        <dt>Tested</dt><dd>Injected into <code style="font-family:var(--mono)">karoshi_decrypted_gms14patched.elf</code> / <code style="font-family:var(--mono)">KAROSHI_GMS14PATCHED.BIN</code> with patch-time byte/entry assertions and whitelisted in <code style="font-family:var(--mono)">GMLFunctionValidator.cs</code>.</dd>
       </dl>
     </div>
 
@@ -851,6 +864,7 @@ const VERIFIED = new Set([...(DATA["Strings"] || []), ...(DATA["Math"] || []), .
 const GMS14_PATCHED = {
   "Drawing: Sprites & Backgrounds": ["draw_self"],
   "Math": ["clamp", "lerp", "dot_product"],
+  "External DLLs & Misc System": ["gml_release_mode"],
 };
 
 // Functions confirmed absent from this runner via the real GameMaker: Studio 1.4
@@ -863,7 +877,7 @@ const GMS14_PENDING = {
   "Drawing: Surfaces & Textures": ["background_get_uvs", "sprite_get_uvs", "font_get_texture", "font_get_uvs", "texture_get_texel_width", "texture_get_texel_height", "texture_set_stage", "texture_set_interpolation_ext", "texture_set_repeat_ext"],
   "Input: Keyboard, Mouse & Joystick": ["cursor_sprite"],
   "Instances": ["alarm_set", "alarm_get"],
-  "External DLLs & Misc System": ["game_load_buffer", "game_save_buffer", "gml_release_mode", "gml_pragma", "game_id", "game_save_id", "game_display_name", "game_project_name", "GM_build_date", "GM_version"],
+  "External DLLs & Misc System": ["game_load_buffer", "game_save_buffer", "gml_pragma", "game_id", "game_save_id", "game_display_name", "game_project_name", "GM_build_date", "GM_version"],
 };
 
 // A short note attached under one category's pending chips instead of enumerating
@@ -1061,7 +1075,7 @@ document.getElementById('statTotal').textContent = totalFns;
 document.getElementById('statPending').textContent = pendingFnsTotal;
 document.getElementById('ledgerPendingCount').textContent = pendingFnsTotal;
 document.getElementById('ledgerNaCount').textContent = naFnsTotal;
-document.getElementById('gms14MajorCount').textContent = '4 patched in · ' + pendingFnsTotal + ' confirmed missing · ' + naFnsTotal + ' N/A';
+document.getElementById('gms14MajorCount').textContent = '5 patched in · ' + pendingFnsTotal + ' confirmed missing · ' + naFnsTotal + ' N/A';
 
 const filterInput = document.getElementById('filterInput');
 const filtercount = document.getElementById('filtercount');

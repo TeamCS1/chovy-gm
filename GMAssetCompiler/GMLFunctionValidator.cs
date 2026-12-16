@@ -125,6 +125,7 @@ namespace GMAssetCompiler
 			"draw_self",
 			"clamp",
 			"lerp",
+			"gml_release_mode",
 			"dot_product",
 		};
 

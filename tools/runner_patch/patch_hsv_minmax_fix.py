@@ -95,14 +95,28 @@ def main():
     # Undo patch_hsv_conservative_fix.py's entry hook - the original body is
     # correct once FUN_000bf1e8 is. Its orphaned trampoline stays in the free
     # region as harmless dead code (nothing jumps to it any more).
+    # Two legitimate starting states here:
+    #  - the historical one: the conservative fix is installed, so FUN_000bf15c
+    #    starts with a `j` to its trampoline and needs reverting.
+    #  - a clean rebuild from the pristine decrypt, where the conservative fix
+    #    was (correctly) never applied and this body is already original.
+    # Anything else means the wrong file. Note this check used to `assert` on
+    # the first case only, which aborted the run *before* write_bytes() and
+    # silently left the five word edits above applied in memory but never
+    # written to disk - a clean-looking log with nothing actually patched.
     hook_off = SEG0_FILEOFF + FUN_000bf15c
     current_first = struct.unpack_from("<I", data, hook_off)[0]
-    assert (current_first >> 26) == 0x02, (
-        f"expected FUN_000bf15c to start with a `j` (the conservative fix's hook), "
-        f"got {hex(current_first)}"
-    )
-    data[hook_off:hook_off + len(FUN_000bf15c_ORIGINAL)] = FUN_000bf15c_ORIGINAL
-    print(f"  {hex(FUN_000bf15c)}: conservative-fix hook removed, original body restored")
+    current_body = bytes(data[hook_off:hook_off + len(FUN_000bf15c_ORIGINAL)])
+    if (current_first >> 26) == 0x02:
+        data[hook_off:hook_off + len(FUN_000bf15c_ORIGINAL)] = FUN_000bf15c_ORIGINAL
+        print(f"  {hex(FUN_000bf15c)}: conservative-fix hook removed, original body restored")
+    elif current_body == FUN_000bf15c_ORIGINAL:
+        print(f"  {hex(FUN_000bf15c)}: already original (clean rebuild - conservative fix never applied)")
+    else:
+        raise AssertionError(
+            f"FUN_000bf15c is neither conservative-fix-hooked nor pristine original "
+            f"(starts with {hex(current_first)}) - wrong file?"
+        )
 
     elf_path.write_bytes(bytes(data))
     print(f"\nwrote {elf_path}")
